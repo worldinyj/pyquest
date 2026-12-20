@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "./tokens.css";
+
+@theme {
+  /* Colors */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-line: var(--line);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-danger: var(--danger);
+  --color-code-bg: var(--code-bg);
+
+  --color-on-primary: var(--on-primary);
+  --color-on-success: var(--on-success);
+  --color-on-danger: var(--on-danger);
+  --color-on-accent: var(--on-accent);
+
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-ink: var(--primary-ink);
+  --color-success-tint: var(--success-tint);
+  --color-success-ink: var(--success-ink);
+  --color-accent-tint: var(--accent-tint);
+  --color-accent-ink: var(--accent-ink);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-ink: var(--danger-ink);
+
+  /* Panel Colors */
+  --color-pane-explain: var(--pane-explain);
+  --color-pane-explain-tint: var(--pane-explain-tint);
+  --color-pane-explain-ink: var(--pane-explain-ink);
+  --color-pane-example: var(--pane-example);
+  --color-pane-example-tint: var(--pane-example-tint);
+  --color-pane-example-ink: var(--pane-example-ink);
+  --color-pane-practice: var(--pane-practice);
+  --color-pane-practice-tint: var(--pane-practice-tint);
+  --color-pane-practice-ink: var(--pane-practice-ink);
+  --color-pane-result: var(--pane-result);
+  --color-pane-result-tint: var(--pane-result-tint);
+  --color-pane-result-ink: var(--pane-result-ink);
+
+  /* Game Tokens */
+  --color-coin: var(--coin);
+  --color-gem: var(--gem);
+  --color-xp: var(--xp);
+  --color-rarity-c: var(--rarity-c);
+  --color-rarity-r: var(--rarity-r);
+  --color-rarity-e: var(--rarity-e);
+  --color-rarity-l: var(--rarity-l);
+  --color-island-sky: var(--island-sky);
+  --color-island-sea: var(--island-sea);
+
+  /* Code Syntax Tokens */
+  --color-code-keyword: var(--code-keyword);
+  --color-code-string: var(--code-string);
+  --color-code-number: var(--code-number);
+  --color-code-comment: var(--code-comment);
+  --color-code-func: var(--code-func);
+
+  /* Fonts */
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  /* Radii */
+  --radius-card: var(--radius-card);
+  --radius-button: var(--radius-button);
+  --radius-chip: var(--radius-chip);
+  --radius-input: var(--radius-input);
+
+  /* Shadows & Overlay */
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-modal: var(--shadow-modal);
+  --color-overlay-scrim: var(--overlay-scrim);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  background-color: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color var(--motion-normal) var(--motion-ease),
+    color var(--motion-normal) var(--motion-ease);
+}
+
+.dark body {
+  letter-spacing: 0.01em;
+}
+
+/* Global Accessible Focus Ring (03_UXUI §9) */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Slim Custom Scrollbar for Pane Bodies */
+.pane-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.pane-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.pane-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.pane-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--line);
+  border-radius: var(--radius-chip);
+}
+
+/* Mascot Animations */
+@keyframes mascot-blink {
+  0%, 92%, 100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes mascot-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes mascot-sleep-z {
+  0%, 100% {
+    opacity: 0.35;
+    transform: translateY(2px);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+.mascot-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-blink 4.2s ease-in-out infinite;
+}
+
+.mascot-float {
+  animation: mascot-float 2.6s ease-in-out infinite;
+}
+
+.mascot-sleep-z {
+  animation: mascot-sleep-z 2.8s ease-in-out infinite;
+}
+
+/* Reduced Motion Accessibility (03_UXUI §2.4, §9) */
+@media (prefers-reduced-motion: reduce) {
+  .mascot-blink,
+  .mascot-float,
+  .mascot-sleep-z {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+}

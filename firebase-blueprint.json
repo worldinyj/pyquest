@@ -1,0 +1,508 @@
+{
+  "entities": {
+    "UserDocument": {
+      "title": "UserDocument",
+      "description": "Learner cloud backup containing profile, learning progress, game state, and optional parent share link metadata. No PII (email, phone, address) is stored.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning learner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profile": {
+          "type": "object",
+          "description": "Learner nickname, mascot avatar color, and profile creation ISO timestamp."
+        },
+        "progress": {
+          "type": "object",
+          "description": "Full PyQuest learning progress, settings (including dailyGoalMin), streak, gallery, and Pie Island game state."
+        },
+        "parentLink": {
+          "type": "object",
+          "description": "Optional 6-digit parent read-only share code and enabled toggle."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the user cloud record was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of the last update."
+        }
+      },
+      "required": ["ownerId", "progress", "createdAt", "updatedAt"]
+    },
+    "UserSquadMembership": {
+      "title": "UserSquadMembership",
+      "description": "Private index under a user's document tracking which friend study squads they belong to, avoiding any public listing of squads.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "squadName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "member"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "squadCode", "squadName", "emoji", "role", "joinedAt"]
+    },
+    "ParentShareSummary": {
+      "title": "ParentShareSummary",
+      "description": "Read-only, zero-PII parent summary snapshot keyed by a 6-digit numeric share code.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the learner who created this share code.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "description": "6-digit numeric code matching the document ID.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether read-only parent access via this code is currently enabled."
+        },
+        "nickname": {
+          "type": "string",
+          "description": "Child's chosen nickname (non-PII).",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "avatarColor": {
+          "type": "string",
+          "description": "Mascot color identifier.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "summary": {
+          "type": "object",
+          "description": "Aggregated read-only learning KPIs: weekly attendance, completed lesson count, chapter progress, average duration, dailyGoalMin, and recent gallery previews."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp when the share record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp of the last summary refresh."
+        }
+      },
+      "required": [
+        "ownerId",
+        "code",
+        "enabled",
+        "nickname",
+        "avatarColor",
+        "summary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Squad": {
+      "title": "Squad",
+      "description": "Invite-only friend study squad keyed by a 6-character uppercase alphanumeric invite code.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "name", "emoji", "hostUid", "memberCount", "createdAt", "updatedAt"]
+    },
+    "SquadMember": {
+      "title": "SquadMember",
+      "description": "Non-PII live learning snapshot of a squad member showing current chapter/topic, progress, streak, and mutual cheers.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "avatarColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "role": {
+          "type": "string",
+          "enum": ["host", "member"]
+        },
+        "currentDay": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 366
+        },
+        "currentChapter": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12
+        },
+        "currentTopic": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "completedCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 400
+        },
+        "totalStars": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "streakCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "weeklyDaysCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 7
+        },
+        "islandLevel": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        },
+        "badgeCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "recentHighlight": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "cheersReceived": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "squadCode",
+        "nickname",
+        "avatarColor",
+        "role",
+        "currentDay",
+        "currentChapter",
+        "currentTopic",
+        "completedCount",
+        "totalStars",
+        "streakCount",
+        "weeklyDaysCount",
+        "islandLevel",
+        "badgeCount",
+        "recentHighlight",
+        "cheersReceived",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "SquadPost": {
+      "title": "SquadPost",
+      "description": "Shared learning milestone or mutual encouragement post inside a private friend squad.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "squadCode": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "authorAvatarColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["lesson", "project", "streak", "cheer", "welcome"]
+        },
+        "day": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 366
+        },
+        "targetNickname": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cheersCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "commentsCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "squadCode",
+        "authorUid",
+        "authorNickname",
+        "authorAvatarColor",
+        "kind",
+        "day",
+        "targetNickname",
+        "title",
+        "body",
+        "cheersCount",
+        "commentsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SquadCheer": {
+      "title": "SquadCheer",
+      "description": "Single per-member reaction sticker on a squad post (document ID equals member UID to prevent duplicates).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "sticker": {
+          "type": "string",
+          "enum": ["like", "fire", "clap", "star"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "nickname", "sticker", "createdAt"]
+    },
+    "SquadComment": {
+      "title": "SquadComment",
+      "description": "Child-safe praise comment on a squad post (filtered preset or <= 120-char message).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "postId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorNickname": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 8
+        },
+        "authorAvatarColor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "presetId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "postId",
+        "authorUid",
+        "authorNickname",
+        "authorAvatarColor",
+        "presetId",
+        "text",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserDocument" },
+      "description": "Owner-only learner profile, progress, drafts, settings, and Pie Island game state."
+    },
+    "/users/{uid}/squadMemberships/{squadCode}": {
+      "schema": { "$ref": "#/entities/UserSquadMembership" },
+      "description": "Owner-only list of friend squads joined by this user."
+    },
+    "/parentShares/{shareCode}": {
+      "schema": { "$ref": "#/entities/ParentShareSummary" },
+      "description": "Read-only parent summary document addressable strictly by exact 6-digit code (list is denied)."
+    },
+    "/squads/{squadCode}": {
+      "schema": { "$ref": "#/entities/Squad" },
+      "description": "Private friend study squad addressable strictly by 6-char invite code (list is denied)."
+    },
+    "/squads/{squadCode}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/SquadMember" },
+      "description": "Squad member progress snapshots readable/listable strictly by members of that squad."
+    },
+    "/squads/{squadCode}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/SquadPost" },
+      "description": "Squad activity and praise feed readable/listable strictly by members of that squad."
+    },
+    "/squads/{squadCode}/posts/{postId}/cheers/{cheerUid}": {
+      "schema": { "$ref": "#/entities/SquadCheer" },
+      "description": "Per-member cheer sticker reaction on a squad post (one doc per member UID)."
+    },
+    "/squads/{squadCode}/posts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/SquadComment" },
+      "description": "Child-safe praise comments on a squad post."
+    }
+  }
+}

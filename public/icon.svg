@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="파이 탐험대 앱 아이콘">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#4C5CEB" />
+      <stop offset="100%" stop-color="#3B49C8" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <!-- Golden exploration star -->
+  <path
+    d="M398 92l12 26 28 4-21 19 5 28-24-13-24 13 5-28-21-19 28-4z"
+    fill="#FFC93C"
+  />
+  <!-- Mascot Pie body -->
+  <ellipse cx="256" cy="286" rx="146" ry="136" fill="#22C79A" />
+  <!-- Mascot Pie belly -->
+  <ellipse cx="256" cy="336" rx="92" ry="70" fill="#B9F3E1" />
+  <!-- Ears / Antennae -->
+  <circle cx="170" cy="166" r="34" fill="#22C79A" />
+  <circle cx="342" cy="166" r="34" fill="#22C79A" />
+  <circle cx="170" cy="166" r="16" fill="#B9F3E1" />
+  <circle cx="342" cy="166" r="16" fill="#B9F3E1" />
+  <!-- Eyes -->
+  <circle cx="206" cy="256" r="22" fill="#1F2547" />
+  <circle cx="306" cy="256" r="22" fill="#1F2547" />
+  <circle cx="213" cy="248" r="8" fill="#FFFFFF" />
+  <circle cx="313" cy="248" r="8" fill="#FFFFFF" />
+  <!-- Rosy cheeks -->
+  <ellipse cx="164" cy="288" rx="22" ry="13" fill="#FF8FA3" opacity="0.9" />
+  <ellipse cx="348" cy="288" rx="22" ry="13" fill="#FF8FA3" opacity="0.9" />
+  <!-- Friendly smile -->
+  <path
+    d="M226 294c12 18 48 18 60 0"
+    fill="none"
+    stroke="#1F2547"
+    stroke-width="14"
+    stroke-linecap="round"
+  />
+</svg>

@@ -1,0 +1,8 @@
+{
+  "name": "파이 탐험대 (PyQuest)",
+  "description": "초등학생이 매일 10분, 1년 동안 파이썬을 자가학습하는 데스크톱 웹앱",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

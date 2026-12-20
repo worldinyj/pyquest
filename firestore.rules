@@ -1,0 +1,887 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidParentCode(code) {
+      return code is string
+        && code.size() == 6
+        && code.matches('^[0-9]{6}$');
+    }
+
+    function isValidSquadCode(code) {
+      return code is string
+        && code.size() == 6
+        && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isSquadMember(squadCode) {
+      return exists(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid));
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidProfile(profile) {
+      return profile is map
+        && profile.keys().hasAll(['nickname', 'avatarColor', 'createdAt'])
+        && profile.keys().hasOnly(['nickname', 'avatarColor', 'createdAt'])
+        && profile.nickname is string
+        && profile.nickname.size() >= 2
+        && profile.nickname.size() <= 8
+        && profile.avatarColor is string
+        && profile.avatarColor.size() >= 1
+        && profile.avatarColor.size() <= 32
+        && profile.createdAt is string
+        && profile.createdAt.size() >= 1
+        && profile.createdAt.size() <= 64;
+    }
+
+    function isValidParentLink(link) {
+      return link is map
+        && link.keys().hasAll(['code', 'enabled'])
+        && link.keys().hasOnly(['code', 'enabled'])
+        && isValidParentCode(link.code)
+        && link.enabled is bool;
+    }
+
+    function isValidProgress(progress) {
+      return progress is map
+        && progress.keys().hasAll([
+          'currentDay',
+          'completed',
+          'drafts',
+          'streak',
+          'totalStars',
+          'badges',
+          'gallery',
+          'settings',
+          'game'
+        ])
+        && progress.keys().hasOnly([
+          'currentDay',
+          'completed',
+          'drafts',
+          'streak',
+          'totalStars',
+          'badges',
+          'gallery',
+          'settings',
+          'game',
+          'parentLink'
+        ])
+        && progress.currentDay is int
+        && progress.currentDay >= 1
+        && progress.currentDay <= 366
+        && progress.completed is map
+        && progress.drafts is map
+        && progress.streak is map
+        && progress.totalStars is int
+        && progress.totalStars >= 0
+        && progress.totalStars <= 5000
+        && progress.badges is list
+        && progress.badges.size() <= 100
+        && (progress.badges.size() == 0 || (progress.badges[0] is string && progress.badges[0].size() <= 64))
+        && progress.gallery is list
+        && progress.gallery.size() <= 100
+        && (progress.gallery.size() == 0 || progress.gallery[0] is map)
+        && progress.settings is map
+        && progress.settings.theme in ['light', 'dark']
+        && progress.settings.sound is bool
+        && progress.settings.fontScale in [0, 1, 2]
+        && (!('dailyGoalMin' in progress.settings) || progress.settings.dailyGoalMin in [10, 20])
+        && progress.game is map
+        && (!('parentLink' in progress) || progress.parentLink == null || isValidParentLink(progress.parentLink));
+    }
+
+    function isValidUserDoc(data, uid) {
+      return data is map
+        && data.keys().hasAll(['ownerId', 'progress', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'profile', 'progress', 'parentLink', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == uid
+        && data.ownerId.size() <= 128
+        && (!('profile' in data) || data.profile == null || isValidProfile(data.profile))
+        && isValidProgress(data.progress)
+        && (!('parentLink' in data) || data.parentLink == null || isValidParentLink(data.parentLink))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserSquadMembership(data, uid, squadCode) {
+      return data is map
+        && data.keys().hasAll(['uid', 'squadCode', 'squadName', 'emoji', 'role', 'joinedAt'])
+        && data.keys().hasOnly(['uid', 'squadCode', 'squadName', 'emoji', 'role', 'joinedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == uid
+        && data.uid.size() <= 128
+        && data.squadCode is string
+        && data.squadCode == squadCode
+        && isValidSquadCode(data.squadCode)
+        && data.squadName is string
+        && data.squadName.size() >= 2
+        && data.squadName.size() <= 20
+        && data.emoji is string
+        && data.emoji.size() >= 1
+        && data.emoji.size() <= 8
+        && data.role in ['host', 'member']
+        && data.joinedAt is timestamp;
+    }
+
+    function isValidParentSummaryPayload(summary) {
+      return summary is map
+        && summary.keys().hasAll([
+          'completedCount',
+          'totalLessons',
+          'totalStars',
+          'streakCount',
+          'avgDurationSec',
+          'dailyGoalMin',
+          'currentDay',
+          'weeklyAttendance',
+          'weeklyDaysCount',
+          'chapters',
+          'recentGallery',
+          'badgeCount'
+        ])
+        && summary.keys().hasOnly([
+          'completedCount',
+          'totalLessons',
+          'totalStars',
+          'streakCount',
+          'avgDurationSec',
+          'dailyGoalMin',
+          'currentDay',
+          'weeklyAttendance',
+          'weeklyDaysCount',
+          'chapters',
+          'recentGallery',
+          'badgeCount'
+        ])
+        && summary.completedCount is int
+        && summary.completedCount >= 0
+        && summary.completedCount <= 400
+        && summary.totalLessons is int
+        && summary.totalLessons >= 1
+        && summary.totalLessons <= 400
+        && summary.totalStars is int
+        && summary.totalStars >= 0
+        && summary.totalStars <= 5000
+        && summary.streakCount is int
+        && summary.streakCount >= 0
+        && summary.streakCount <= 2000
+        && summary.avgDurationSec is number
+        && summary.avgDurationSec >= 0
+        && summary.avgDurationSec <= 86400
+        && summary.dailyGoalMin in [10, 20]
+        && summary.currentDay is int
+        && summary.currentDay >= 1
+        && summary.currentDay <= 366
+        && summary.weeklyAttendance is list
+        && summary.weeklyAttendance.size() == 7
+        && summary.weeklyAttendance[0] is bool
+        && summary.weeklyDaysCount is int
+        && summary.weeklyDaysCount >= 0
+        && summary.weeklyDaysCount <= 7
+        && summary.chapters is list
+        && summary.chapters.size() <= 12
+        && (summary.chapters.size() == 0 || summary.chapters[0] is map)
+        && summary.recentGallery is list
+        && summary.recentGallery.size() <= 10
+        && (summary.recentGallery.size() == 0 || summary.recentGallery[0] is map)
+        && summary.badgeCount is int
+        && summary.badgeCount >= 0
+        && summary.badgeCount <= 100;
+    }
+
+    function isValidParentShare(data, shareCode) {
+      return data is map
+        && data.keys().hasAll([
+          'ownerId',
+          'code',
+          'enabled',
+          'nickname',
+          'avatarColor',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'code',
+          'enabled',
+          'nickname',
+          'avatarColor',
+          'summary',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() <= 128
+        && data.code is string
+        && data.code == shareCode
+        && isValidParentCode(data.code)
+        && data.enabled is bool
+        && data.nickname is string
+        && data.nickname.size() >= 1
+        && data.nickname.size() <= 20
+        && data.avatarColor is string
+        && data.avatarColor.size() >= 1
+        && data.avatarColor.size() <= 32
+        && isValidParentSummaryPayload(data.summary)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSquad(data, squadCode) {
+      return data is map
+        && data.keys().hasAll([
+          'code',
+          'name',
+          'emoji',
+          'hostUid',
+          'memberCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'code',
+          'name',
+          'emoji',
+          'hostUid',
+          'memberCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.code is string
+        && data.code == squadCode
+        && isValidSquadCode(data.code)
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 20
+        && data.emoji is string
+        && data.emoji.size() >= 1
+        && data.emoji.size() <= 8
+        && data.hostUid is string
+        && isValidId(data.hostUid)
+        && data.memberCount is int
+        && data.memberCount >= 1
+        && data.memberCount <= 20
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSquadMember(data, squadCode, memberUid) {
+      return data is map
+        && data.keys().hasAll([
+          'uid',
+          'squadCode',
+          'nickname',
+          'avatarColor',
+          'role',
+          'currentDay',
+          'currentChapter',
+          'currentTopic',
+          'completedCount',
+          'totalStars',
+          'streakCount',
+          'weeklyDaysCount',
+          'islandLevel',
+          'badgeCount',
+          'recentHighlight',
+          'cheersReceived',
+          'joinedAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'squadCode',
+          'nickname',
+          'avatarColor',
+          'role',
+          'currentDay',
+          'currentChapter',
+          'currentTopic',
+          'completedCount',
+          'totalStars',
+          'streakCount',
+          'weeklyDaysCount',
+          'islandLevel',
+          'badgeCount',
+          'recentHighlight',
+          'cheersReceived',
+          'joinedAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == memberUid
+        && isValidId(data.uid)
+        && data.squadCode is string
+        && data.squadCode == squadCode
+        && isValidSquadCode(data.squadCode)
+        && data.nickname is string
+        && data.nickname.size() >= 2
+        && data.nickname.size() <= 8
+        && data.avatarColor is string
+        && data.avatarColor.size() >= 1
+        && data.avatarColor.size() <= 32
+        && data.role in ['host', 'member']
+        && data.currentDay is int
+        && data.currentDay >= 1
+        && data.currentDay <= 366
+        && data.currentChapter is int
+        && data.currentChapter >= 1
+        && data.currentChapter <= 12
+        && data.currentTopic is string
+        && data.currentTopic.size() <= 60
+        && data.completedCount is int
+        && data.completedCount >= 0
+        && data.completedCount <= 400
+        && data.totalStars is int
+        && data.totalStars >= 0
+        && data.totalStars <= 5000
+        && data.streakCount is int
+        && data.streakCount >= 0
+        && data.streakCount <= 2000
+        && data.weeklyDaysCount is int
+        && data.weeklyDaysCount >= 0
+        && data.weeklyDaysCount <= 7
+        && data.islandLevel is int
+        && data.islandLevel >= 1
+        && data.islandLevel <= 50
+        && data.badgeCount is int
+        && data.badgeCount >= 0
+        && data.badgeCount <= 100
+        && data.recentHighlight is string
+        && data.recentHighlight.size() <= 80
+        && data.cheersReceived is int
+        && data.cheersReceived >= 0
+        && data.cheersReceived <= 10000
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSquadPost(data, squadCode, postId) {
+      return data is map
+        && data.keys().hasAll([
+          'id',
+          'squadCode',
+          'authorUid',
+          'authorNickname',
+          'authorAvatarColor',
+          'kind',
+          'day',
+          'targetNickname',
+          'title',
+          'body',
+          'cheersCount',
+          'commentsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'squadCode',
+          'authorUid',
+          'authorNickname',
+          'authorAvatarColor',
+          'kind',
+          'day',
+          'targetNickname',
+          'title',
+          'body',
+          'cheersCount',
+          'commentsCount',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id == postId
+        && isValidId(data.id)
+        && data.squadCode is string
+        && data.squadCode == squadCode
+        && isValidSquadCode(data.squadCode)
+        && data.authorUid is string
+        && isValidId(data.authorUid)
+        && data.authorNickname is string
+        && data.authorNickname.size() >= 2
+        && data.authorNickname.size() <= 8
+        && data.authorAvatarColor is string
+        && data.authorAvatarColor.size() >= 1
+        && data.authorAvatarColor.size() <= 32
+        && data.kind in ['lesson', 'project', 'streak', 'cheer', 'welcome']
+        && data.day is int
+        && data.day >= 0
+        && data.day <= 366
+        && data.targetNickname is string
+        && data.targetNickname.size() <= 20
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 80
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 140
+        && data.cheersCount is int
+        && data.cheersCount >= 0
+        && data.cheersCount <= 500
+        && data.commentsCount is int
+        && data.commentsCount >= 0
+        && data.commentsCount <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSquadCheer(data, cheerUid) {
+      return data is map
+        && data.keys().hasAll(['uid', 'nickname', 'sticker', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'nickname', 'sticker', 'createdAt'])
+        && data.uid is string
+        && data.uid == cheerUid
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.nickname is string
+        && data.nickname.size() >= 2
+        && data.nickname.size() <= 8
+        && data.sticker in ['like', 'fire', 'clap', 'star']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSquadComment(data, postId, commentId) {
+      return data is map
+        && data.keys().hasAll([
+          'id',
+          'postId',
+          'authorUid',
+          'authorNickname',
+          'authorAvatarColor',
+          'presetId',
+          'text',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'postId',
+          'authorUid',
+          'authorNickname',
+          'authorAvatarColor',
+          'presetId',
+          'text',
+          'createdAt'
+        ])
+        && data.id is string
+        && data.id == commentId
+        && isValidId(data.id)
+        && data.postId is string
+        && data.postId == postId
+        && isValidId(data.postId)
+        && data.authorUid is string
+        && data.authorUid == request.auth.uid
+        && isValidId(data.authorUid)
+        && data.authorNickname is string
+        && data.authorNickname.size() >= 2
+        && data.authorNickname.size() <= 8
+        && data.authorAvatarColor is string
+        && data.authorAvatarColor.size() >= 1
+        && data.authorAvatarColor.size() <= 32
+        && data.presetId is string
+        && data.presetId.size() <= 32
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // Collection 1: Learner Cloud Data (Owner-Only)
+    match /users/{uid} {
+      allow get: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid;
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserDoc(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserDoc(incoming(), uid)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update profile
+          incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'updatedAt']) ||
+          // Action: Update progress
+          incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'updatedAt']) ||
+          // Action: Update parentLink
+          incoming().diff(existing()).affectedKeys().hasOnly(['parentLink', 'updatedAt']) ||
+          // Action: Sync progress + parentLink
+          incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'parentLink', 'updatedAt']) ||
+          // Action: Sync profile + progress
+          incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'progress', 'updatedAt']) ||
+          // Action: Full user sync
+          incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'progress', 'parentLink', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(uid)
+        && request.auth.uid == uid;
+
+      // Subcollection 1A: User's own joined friend squad index
+      match /squadMemberships/{squadCode} {
+        allow get: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidSquadCode(squadCode)
+          && request.auth.uid == uid;
+
+        allow list: if isVerifiedUser()
+          && isValidId(uid)
+          && request.auth.uid == uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidSquadCode(squadCode)
+          && request.auth.uid == uid
+          && isValidUserSquadMembership(incoming(), uid, squadCode)
+          && incoming().joinedAt == request.time
+          && existsAfter(/databases/$(database)/documents/squads/$(squadCode)/members/$(uid));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(uid)
+          && isValidSquadCode(squadCode)
+          && request.auth.uid == uid;
+      }
+    }
+
+    // Collection 2: Read-Only Parent Summary Share (Keyed by 6-digit code, Zero PII)
+    match /parentShares/{shareCode} {
+      allow get: if isValidParentCode(shareCode)
+        && resource != null
+        && (
+          existing().enabled == true ||
+          (isVerifiedUser() && existing().ownerId == request.auth.uid)
+        );
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidParentCode(shareCode)
+        && isValidParentShare(incoming(), shareCode)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidParentCode(shareCode)
+        && isValidParentShare(incoming(), shareCode)
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().code == existing().code
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Toggle enabled state
+          incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+          // Action: Refresh summary snapshot
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarColor', 'summary', 'enabled', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['nickname', 'avatarColor', 'summary', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidParentCode(shareCode)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Collection 3: Invite-Only Friend Study Squads (Zero PII)
+    match /squads/{squadCode} {
+      allow get: if isVerifiedUser()
+        && isValidSquadCode(squadCode);
+
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidSquadCode(squadCode)
+        && isValidSquad(incoming(), squadCode)
+        && incoming().hostUid == request.auth.uid
+        && incoming().memberCount == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid));
+
+      allow update: if isVerifiedUser()
+        && isValidSquadCode(squadCode)
+        && isValidSquad(incoming(), squadCode)
+        && incoming().code == existing().code
+        && incoming().hostUid == existing().hostUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Host edits squad name/emoji
+          (
+            existing().hostUid == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'emoji', 'updatedAt'])
+          ) ||
+          // Action: New member joins atomically
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && incoming().memberCount == existing().memberCount + 1
+            && !exists(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid))
+          ) ||
+          // Action: Existing member leaves atomically
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'updatedAt'])
+            && incoming().memberCount == existing().memberCount - 1
+            && exists(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid))
+          )
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidSquadCode(squadCode)
+        && isSquadMember(squadCode)
+        && existing().memberCount <= 1;
+
+      // Subcollection 3A: Squad Members (Live non-PII learning snapshots)
+      match /members/{memberUid} {
+        allow get: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(memberUid)
+          && isSquadMember(squadCode);
+
+        allow list: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isSquadMember(squadCode);
+
+        allow create: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(memberUid)
+          && request.auth.uid == memberUid
+          && isValidSquadMember(incoming(), squadCode, memberUid)
+          && incoming().cheersReceived == 0
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/squads/$(squadCode))
+          && (
+            incoming().role == 'member' ||
+            getAfter(/databases/$(database)/documents/squads/$(squadCode)).data.hostUid == request.auth.uid
+          );
+
+        allow update: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(memberUid)
+          && isValidSquadMember(incoming(), squadCode, memberUid)
+          && incoming().uid == existing().uid
+          && incoming().squadCode == existing().squadCode
+          && incoming().role == existing().role
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Self syncs own learning snapshot
+            (
+              request.auth.uid == memberUid
+              && incoming().diff(existing()).affectedKeys().hasOnly([
+                'nickname',
+                'avatarColor',
+                'currentDay',
+                'currentChapter',
+                'currentTopic',
+                'completedCount',
+                'totalStars',
+                'streakCount',
+                'weeklyDaysCount',
+                'islandLevel',
+                'badgeCount',
+                'recentHighlight',
+                'updatedAt'
+              ])
+            ) ||
+            // Action: Squadmate sends direct praise (+1 cheer)
+            (
+              isSquadMember(squadCode)
+              && request.auth.uid != memberUid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['cheersReceived', 'updatedAt'])
+              && incoming().cheersReceived == existing().cheersReceived + 1
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(memberUid)
+          && request.auth.uid == memberUid;
+      }
+
+      // Subcollection 3B: Squad Activity & Encouragement Feed
+      match /posts/{postId} {
+        allow get: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(postId)
+          && isSquadMember(squadCode);
+
+        allow list: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isSquadMember(squadCode);
+
+        allow create: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(postId)
+          && existsAfter(/databases/$(database)/documents/squads/$(squadCode)/members/$(request.auth.uid))
+          && isValidSquadPost(incoming(), squadCode, postId)
+          && incoming().authorUid == request.auth.uid
+          && incoming().cheersCount == 0
+          && incoming().commentsCount == 0
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(postId)
+          && isSquadMember(squadCode)
+          && isValidSquadPost(incoming(), squadCode, postId)
+          && incoming().id == existing().id
+          && incoming().squadCode == existing().squadCode
+          && incoming().authorUid == existing().authorUid
+          && incoming().kind == existing().kind
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Add cheer atomically with cheers/{uid}
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['cheersCount', 'updatedAt'])
+              && incoming().cheersCount == existing().cheersCount + 1
+              && !exists(/databases/$(database)/documents/squads/$(squadCode)/posts/$(postId)/cheers/$(request.auth.uid))
+              && existsAfter(/databases/$(database)/documents/squads/$(squadCode)/posts/$(postId)/cheers/$(request.auth.uid))
+            ) ||
+            // Action: Remove cheer atomically with cheers/{uid}
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['cheersCount', 'updatedAt'])
+              && incoming().cheersCount == existing().cheersCount - 1
+              && exists(/databases/$(database)/documents/squads/$(squadCode)/posts/$(postId)/cheers/$(request.auth.uid))
+              && !existsAfter(/databases/$(database)/documents/squads/$(squadCode)/posts/$(postId)/cheers/$(request.auth.uid))
+            ) ||
+            // Action: Update commentsCount by +-1 when adding/deleting a comment
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt'])
+              && (
+                incoming().commentsCount == existing().commentsCount + 1 ||
+                incoming().commentsCount == existing().commentsCount - 1
+              )
+            )
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidSquadCode(squadCode)
+          && isValidId(postId)
+          && isSquadMember(squadCode)
+          && existing().authorUid == request.auth.uid;
+
+        // Subcollection 3B-i: Per-member reaction stickers
+        match /cheers/{cheerUid} {
+          allow get: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(cheerUid)
+            && isSquadMember(squadCode);
+
+          allow list: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isSquadMember(squadCode);
+
+          allow create: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(cheerUid)
+            && isSquadMember(squadCode)
+            && request.auth.uid == cheerUid
+            && isValidSquadCheer(incoming(), cheerUid)
+            && incoming().createdAt == request.time;
+
+          allow update: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(cheerUid)
+            && isSquadMember(squadCode)
+            && request.auth.uid == cheerUid
+            && isValidSquadCheer(incoming(), cheerUid)
+            && incoming().uid == existing().uid
+            && incoming().createdAt == existing().createdAt
+            && incoming().diff(existing()).affectedKeys().hasOnly(['sticker', 'nickname']);
+
+          allow delete: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(cheerUid)
+            && isSquadMember(squadCode)
+            && request.auth.uid == cheerUid;
+        }
+
+        // Subcollection 3B-ii: Child-safe praise comments
+        match /comments/{commentId} {
+          allow get: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(commentId)
+            && isSquadMember(squadCode);
+
+          allow list: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isSquadMember(squadCode);
+
+          allow create: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(commentId)
+            && isSquadMember(squadCode)
+            && isValidSquadComment(incoming(), postId, commentId)
+            && incoming().createdAt == request.time;
+
+          allow update: if false;
+
+          allow delete: if isVerifiedUser()
+            && isValidSquadCode(squadCode)
+            && isValidId(postId)
+            && isValidId(commentId)
+            && isSquadMember(squadCode)
+            && existing().authorUid == request.auth.uid;
+        }
+      }
+    }
+  }
+}
